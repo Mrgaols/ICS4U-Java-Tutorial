@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>CIMP ICS4U Java </title>
+  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify-themeable@0/dist/css/theme-simple-dark.css">
+
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify-sidebar-collapse@1.3.5/dist/sidebar-folder.min.css" />
+
+  <style>
+    :root {
+      --theme-color: #3b82f6;           
+      --body-background: #0d1117;     
+      --sidebar-background: #090d13;     
+      --sidebar-name-color: #ffffff;
+      --base-font-size: 18px;            
+
+      --guide-line: rgba(148, 163, 184, 0.25); 
+      --arrow-color: #64748b;            
+      --arrow-open-color: #3b82f6;
+      --text-color: #94a3b8;
+      --text-hover: #e2e8f0;
+    }
+
+    .sidebar { background-color: var(--sidebar-background); }
+    .sidebar-nav { padding: 4px 8px 30px 8px !important; }
+    .sidebar-nav > ul { margin-left: 0 !important; padding-left: 0 !important; }
+    .sidebar-nav ul, .sidebar-nav ol { list-style: none !important; }
+    .sidebar-nav ul:not(.app-sub-sidebar) > li {
+      position: relative !important;
+      margin: 0 !important;
+    }
+
+    .sidebar-nav a, .sidebar-nav p, .sidebar-nav span {
+      color: var(--text-color) !important;
+      font-size: 16px !important;
+      padding: 6px 10px;
+      border-radius: 4px;
+      text-decoration: none !important;
+      cursor: pointer !important;
+      position: relative;
+      display: block;
+    }
+    .sidebar-nav p { margin: 0 !important; }
+    .sidebar-nav a:hover, .sidebar-nav p:hover {
+      color: var(--text-hover) !important;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .sidebar-nav a,
+    .sidebar-nav p,
+    .sidebar-nav li > strong {
+      margin: 0 !important;
+      padding: 6px 10px !important;
+    }
+
+    .sidebar-nav li > strong {
+      color: var(--text-color) !important;
+      font-size: 16px !important;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer !important;
+      position: relative;
+      display: block;
+    }
+    .sidebar-nav li > strong:hover {
+      color: var(--text-hover) !important;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .sidebar-nav li.active > a,
+    .sidebar-nav a.active {
+      background-color: rgba(59, 130, 246, 0.18) !important;
+      color: #60a5fa !important;
+      font-weight: 500;
+    }
+
+    .sidebar-nav li.folder > p,
+    .sidebar-nav li.folder > strong {
+      font-weight: 600;
+      color: #cbd5e1 !important;
+    }
+
+    .sidebar-nav ul ul {
+      border-left: 1px solid var(--guide-line) !important;
+      margin-left: 13px !important;
+      padding-left: 13px !important;
+    }
+
+    .sidebar-nav ul:not(.app-sub-sidebar) > li::before {
+      content: '' !important;
+      background: none !important;
+    }
+
+    .sidebar-nav ul ul:not(.app-sub-sidebar) > li::before {
+      content: '' !important;
+      display: block !important;
+      position: absolute !important;
+      top: 50% !important;
+      left: -14px !important;   
+      width: 14px !important;
+      height: 1px !important;
+      background: var(--guide-line) !important;
+    }
+
+    .sidebar-nav ul ul > li:last-child::after {
+      content: '' !important;
+      position: absolute !important;
+      left: -14px !important;
+      top: 50% !important;
+      width: 14px !important;
+      height: 50% !important;
+      background: var(--sidebar-background) !important;
+      pointer-events: none !important;
+    }
+
+
+    .sidebar-nav li.folder > a,
+    .sidebar-nav li.folder > p,
+    .sidebar-nav li.folder > strong,
+    .sidebar-nav li.folder > span {
+      padding-right: 36px !important;
+    }
+
+    .sidebar-nav li.folder > a::after,
+    .sidebar-nav li.folder > p::after,
+    .sidebar-nav li.folder > strong::after,
+    .sidebar-nav li.folder > span::after {
+      content: '' !important;
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-right: 1.8px solid var(--arrow-color);
+      border-top: 1.8px solid var(--arrow-color);
+      transform: translateY(-50%) rotate(45deg); /* 默认指向右 ▶ */
+      transition: transform 0.2s ease, border-color 0.2s ease;
+      pointer-events: none;
+    }
+
+    .sidebar-nav li.folder.open > a::after,
+    .sidebar-nav li.folder.open > p::after,
+    .sidebar-nav li.folder.open > strong::after,
+    .sidebar-nav li.folder.open > span::after {
+      transform: translateY(-50%) rotate(135deg) !important;
+      border-color: var(--arrow-open-color);
+    }
+
+
+    .author-card {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin: 10px 0 25px 0;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .author-card .avatar { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+    .author-card .author-name { font-weight: bold; font-size: 1.05em; color: #abb2bf; display: flex; align-items: center; gap: 8px; }
+    .author-card .author-name a { text-decoration: none; font-size: 0.9em; opacity: 0.85; }
+    .author-card .author-bio { font-size: 0.85em; color: #828997; margin-top: 3px; }
+
+
+    .content code:not([class*="language-"]):not([class*="lang-"]) {
+      background-color: rgba(255, 255, 255, 0.10) !important;
+      color: #e5c07b !important;
+      padding: 2px 6px !important;
+      margin: 0 4px !important;
+      border-radius: 4px !important;
+      font-family: "Fira Code", Consolas, Monaco, monospace;
+      font-size: 0.9em !important;
+    }
+
+
+    .docsify-copy-code-button {
+      background: rgba(255, 255, 255, 0.1) !important;
+      color: #abb2bf !important;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">加载中...</div>
+
+  <script>
+
+    function findFolderLi(el) {
+      while (el && el.tagName !== 'LI') { el = el.parentNode; }
+      return (el && el.classList.contains('folder')) ? el : null;
+    }
+
+    window.$docsify = {
+      name: 'JAVA教程',
+      loadSidebar: true,     
+      auto2top: true,       
+
+      subMaxLevel: 0,         
+      sidebarDisplayLevel: 1, 
+
+      search: {
+        maxAge: 86400000,
+        paths: 'auto',
+        placeholder: '🔍 搜索...',
+        noData: '未找到相关内容',
+        depth: 6
+      },
+
+      copyCode: {
+        buttonText: '复制',
+        errorText: '错误',
+        successText: '已复制'
+      },
+
+      plugins: [
+        function(hook, vm) {
+          hook.beforeEach(function(html) {
+            var authorHeader =
+              '<div class="author-card">' +
+                '<img class="avatar" src="images/avatar.png" alt="头像">' +
+                '<div class="author-info">' +
+                  '<div class="author-name">' +
+                    'Von_System (搞, 春)' +
+                    '<a href="mailto:vongaols07@gmail.com" title="联系邮箱">✉️</a>' +
+                    '<a href="https://github.com/Mrgaols" target="_blank" title="GitHub">🐙</a>' +
+                  '</div>' +
+                  '<div class="author-bio">CIMP 26.1 级 CIMP学生</div>' +
+                '</div>' +
+              '</div>\n\n';
+            return authorHeader + html;
+          });
+        },
+
+        function(hook, vm) {
+          hook.ready(function() {
+            var nav = document.querySelector('.sidebar-nav');
+            if (!nav) return;
+            nav.addEventListener('click', function(e) {
+              var li = findFolderLi(e.target);
+              if (!li) return;
+              e.stopPropagation();
+              if (!e.target.closest('a')) { e.preventDefault(); }
+              var willOpen = !li.classList.contains('open');
+              li.classList.toggle('open');
+              li.classList.toggle('collapse', !willOpen);
+              try { li.scrollIntoView({ block: 'nearest' }); } catch (err) {}
+            }, true);
+          });
+        }
+      ]
+    }
+  </script>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4/lib/docsify.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/docsify-sidebar-collapse@1.3.5/dist/docsify-sidebar-collapse.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/docsify/lib/plugins/search.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify-copy-code/dist/docsify-copy-code.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-java.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-json.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify-mermaid@2/dist/docsify-mermaid.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: 'dark' });</script>
+</body>
+</html>
