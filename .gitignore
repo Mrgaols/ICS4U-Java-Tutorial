@@ -1,0 +1,26 @@
+# ===== macOS 系统垃圾文件 =====
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# ===== IDE / 编辑器 =====
+.idea/
+*.iml
+.vscode/
+
+# ===== Python（打包脚本产生的缓存）=====
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+
+# ===== Java 编译产物（作业只需提交 .java 源码）=====
+*.class
+*.jar
+
+# ===== 临时 / 备份文件 =====
+*~
+*.bak
+*.tmp
