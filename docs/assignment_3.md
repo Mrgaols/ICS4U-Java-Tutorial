@@ -1,214 +1,377 @@
-# Assignment 3：Library System 制作思路
+# Assignment 3 教学：图书借阅系统
 
-> **版主前言**：Assignment 3 是这个学期最难的一个大作业——但它难的不是"写代码"，而是**设计**。
->
-> 老规矩：**先自己完成**，遇到问题再看思路；**不提供完整代码**，只做思路分析；**思路可以复制，但是代码不行**。
->
-> 这个作业是 Unit 3 的总复习：继承、多态、封装、抽象类，一个都跑不掉。
+> **重要说明（先读）**：这一章教的是**思路**，不是替你写代码。作业规则明确写着"不允许改 `BookDatabase.java`、不允许加多余类"，所以下面的所有代码都是**伪代码级别的示意**——你要照着思路自己写出来。
+
+> **版主开场白**：Assignment 3 是"Unit 3 三件套"（14 继承、15 封装、16 重载重写、17 多态）的综合大考。它比 Assignment 2 多了一样东西：**抽象类**。题目明说"Book 必须是抽象类"——因为你有一类书（历史、非虚构、小说），它们借书的天数规则各不相同，只能由子类各自实现。这一章教你**怎么把"一个抽象的 Book 概念"拆成"三个具体的书"**，再让系统统一借还。
 
 ---
 
 ## 〇、先读懂题目
 
-课件里的 Assignment 3 是一个**图书管理系统**，核心功能：
-
-1. **导入书目**：从 `BookList.txt` 里读取所有书；
-2. **手动加书**：输入书类型、书名、页数、额外信息；
-3. **显示所有书目** / **按类型显示书目**；
-4. **借书** / **还书**：借书要输入书 ID、借书人、借阅天数，按规则算出到期日。
-
-### 三类书，三种"额外信息"
-
-题目里最关键的设定是——**书分三种，每种多一个"额外信息"**：
-
-| 书类型 | 常量 | 额外信息（Extra Info） | 借阅年限规则（看课件） |
-| :--- | :--- | :--- | :--- |
-| 历史书 History | `HISTORY = 0` | 是不是 BCE（公元前） | 见课件 |
-| 非小说 NonFiction | `NON_FICTION = 1` | 题材（Sports/Science...） | 见课件 |
-| 小说 Novel | `NOVEL = 2` | 等级 level（1–3） | 见课件 |
-
-> **版主心得**：看一眼这个表就该反应过来——**"三种书共享大部分、只差一个字段"**，这就是**继承**的教科书场景。题目只给了常量，**规则细节以课件原文为准**，版主不在这里替你算死，但设计思路下面讲清楚。
-
-### 数据文件格式：BookList.txt
+### 1. 系统在做什么？
 
 ```text
-[书类型]:[书名]:[页数]:[额外信息]
+启动 → ImportBooks("BookList.txt") 导入书单
+        │
+        └─ 主循环（LibraryMain）：
+             ├─ 1. 显示全部图书
+             ├─ 2. 按类型显示图书（0 历史 / 1 非虚构 / 2 小说）
+             ├─ 3. 借书（输入书号、借阅人、天数）
+             ├─ 4. 还书（输入书号）
+             ├─ 5. 添加图书（类型、书名、页数、额外信息）
+             └─ 6. 退出
 ```
 
-例子：
+### 2. 类的结构（UML）
+
+```text
+                 Book (abstract)
+                 ──────────────────────────
+                 # HISTORY = 0
+                 # NON_FICTION = 1
+                 # NOVEL = 2
+                 ──────────────────────────
+                 - bookId : int
+                 - title : String
+                 - numPages : int
+                 - borrower : String
+                 - dueDate : Date
+                 ──────────────────────────
+                 + IsBorrowed() : boolean
+                 + GetTitle() : String
+                 + GetNumPages() : int
+                 + GetBookId() : int
+                 + GetBorrower() : String
+                 + SetBorrower(String) : void
+                 + Return() : void
+                 + GetDueDate() : Date
+                 + SetDueDate(Date) : void
+                 + <<abstract>> Borrow(String borrower, int numDays) : boolean
+                 + <<abstract>> ExtraInfo() : String
+                        ▲
+        ┌───────────────┼───────────────┐
+     History        NonFiction        Novel
+   - isBCE : bool  - genre : String  - level : int
+```
+
+**三个子类的构造参数**：
+
+* `History(bookId, title, numPages, boolean isBCE)` —— 历史书要标"是不是公元前（BCE）"；
+* `NonFiction(bookId, title, numPages, String genre)` —— 非虚构书有"体裁"（如 Sports、Business）；
+* `Novel(bookId, title, numPages, int level)` —— 小说有"难度等级"（数字）。
+
+### 3. 书单文件 BookList.txt 的格式
+
+```text
+[类型]:[书名]:[页数]:[额外信息]
+```
+
+例如：
 
 ```text
 0:History of CIMP:100:false
 1:Basketball and Kevin Wong:200:Sports
 2:The Great Gatsby:300:3
-0:Guns, Germs, and Steels:700:true
+2:Harry Potter, The ICS Prince:400:1
+1:Why Michael Jordan is the best:500:Sports
+0:Roman Empire:775:true
 ```
 
-**设计题眼**：读到 `0` 就 `new History(...)`、读到 `1` 就 `new NonFiction(...)`、读到 `2` 就 `new Novel(...)`——**同样的"存数组"，数组里却是三种不同的对象**。这叫**多态**。
+**解析要点**：
+
+* 第 1 段类型：`0`/`1`/`2`；
+* 第 4 段是**类型相关**的：历史是 `true/false`，非虚构是体裁字符串，小说是数字。
+* 课程要求"读到不合法的行就跳过"是加分项，不强求。
+
+### 4. 借书规则（子类的 `Borrow` 方法）
+
+| 书类型 | 借阅天数上限 | 说明 |
+| :--- | :--- | :--- |
+| 历史（BCE = true） | ≤ 14 天 | 公元前的历史书 |
+| 历史（BCE = false） | ≤ 7 天 | 普通历史书 |
+| 非虚构（页数 < 500） | ≤ 15 天 | 薄的非虚构 |
+| 非虚构（页数 ≥ 500） | ≤ 25 天 | 厚的非虚构 |
+| 小说 | 按公式（见课件 PDF） | 小说借期由等级和页数决定 |
+
+**`Borrow(borrower, numDays)` 的返回**：借成功返回 `true` 并**设置借阅人和到期日**；天数超出上限返回 `false`。
+
+> **版主心得**：注意 `Borrow` 是**抽象方法**——父类不知道每类书的规则，所以只在父类"签字"，规则全交给子类实现。这就是抽象类存在的意义：**父类定"必须有一件事叫借书"，子类决定"怎么借"**。
+
+### 5. 题目限制（逐条对照）
+
+1. 不允许改 `BookDatabase.java`（但可以调用它的方法）；
+2. 必须分文件（`Book.java`、`History.java`、`NonFiction.java`、`Novel.java`、`LibrarySys.java`、`LibraryMain.java`、`BookDatabase.java`）；
+3. 不能加多余的类 / `public` 方法（辅助方法用 `private`，且**超过 1 行才算有效**）；
+4. 必须**有效利用**继承、封装、多态（这就是为什么 `Book` 必须抽象）；
+5. 至少 5 个常量、2 个辅助方法；
+6. 前后端分离：**除了题目给的 4 个显示方法**，其他后端方法不能打印；
+7. 日期用 `java.util.Date`。
 
 ---
 
-## 一、类结构：先画 UML 再写代码
+## 一、需求拆解：`LibrarySys` 的方法与返回码
 
-题目已经给了类的骨架，版主帮你理清楚"谁继承谁"：
+| 功能 | 后端方法 | 返回码 |
+| :--- | :--- | :--- |
+| 导入书单 | `ImportBooks(String filename) : int` | 返回成功导入的数量 |
+| 加一本书 | `AddBook(int bookType, String title, int numPages, String extraInfo) : int` | `1` 成功；`0` 类型不合法；`-1` 页数不合法；`-2` 额外信息不合法 |
+| 显示全部 | `DisplayAllBooks() : void` | — |
+| 按类型显示 | `DisplayAllBooks(int bookType) : void` | — |
+| 借书 | `BorrowBook(int bookId, String borrower, int numDays) : int` | `1` 成功；`-3` 书不存在；`-4` 天数超限；`-5` 已被借走 |
+| 还书 | `ReturnBook(int bookId) : int` | `1` 成功；`-3` 书不存在；`-6` 从未借过 |
+
+**为什么 `AddBook` 的返回码是 `0/-1/-2` 而不是 `-1/-2/-3`？** 因为题目模板就是这么定的（`0` 表示"失败"而不是"成功"）——**以题目给定为准，不要自作主张改**。
+
+**`LibrarySys` 的字段**：
 
 ```text
-Book（抽象类）
-├── History      （多一个 boolean isBCE）
-├── NonFiction   （多一个 String genre）
-└── Novel        （多一个 int level）
+private BookDatabase bookDb;    // 所有书都存这里
 ```
 
-**`Book` 里放"所有书都有的东西"**：
+**`LibraryMain` 的框架**（题目已给）：
 
-* 字段：`bookId`、`title`、`numPages`、`borrower`、`dueDate`、`isBorrowed`
-* 功能：`GetTitle()`、`GetNumPages()`、`SetBorrower()`、`GetBorrower()`、`GetBookId()`、`GetDueDate()`、`SetDueDate()`、`IsBorrowed()`
-* **抽象方法**：`Borrow(String borrower, int numDays)`（三种书的借阅规则不同）和 `ExtraInfo()`（三种书额外信息不同）
-
-**`History` / `NonFiction` / `Novel` 各干两件事**：
-
-1. 构造函数：先 `super(bookId, title, numPages)`，再存自己的额外字段；
-2. 实现那两个抽象方法：`Borrow()` 按各自规则写、`ExtraInfo()` 返回自己的字符串。
-
-**`LibrarySys` 做业务**：`ImportBooks(filename)`、`AddBook(type, title, pages, extraInfo)`、`DisplayAllBooks()`、`BorrowBook(...)`、`ReturnBook(...)`。
-
-> **版主心得**：UML 图别只画框框——**把 `Borrow` 和 `ExtraInfo` 标成斜体（抽象方法）**，把继承箭头从 `Book` 指向三个子类画出来，这是 Unit 3 的作业，评分里明确要求。
-
----
-
-## 二、`Book` 抽象类怎么定
-
-| 成员 | 类型 | 说明 |
-| :--- | :--- | :--- |
-| `bookId` / `title` / `numPages` | private 字段 | 所有书共有 |
-| `borrower` / `dueDate` / `isBorrowed` | private 字段 | 借阅状态，所有书共有 |
-| 常量 `HISTORY / NON_FICTION / NOVEL` | `public final static int` | 书类型 |
-| `Borrow(String, int)` | **abstract** | 各子类规则不同 |
-| `ExtraInfo()` | **abstract** | 各子类返回自己的额外信息 |
-| 各类 getter/setter | public | 按课件要求写 |
-
-**边界很清晰**：`Book` 自己**不知道**"BCE 是什么"、"genre 怎么存"——那是子类的事。`Book` 只负责"书都有什么"。这就是**父类定义共性、子类定义个性**。
-
-> **避坑**：`isBCE`、`genre`、`level` **一律放子类**，不要塞进 `Book` 再加个 `null`——放父类要么浪费字段、要么失去类型安全。**抽象类的意义就是让你不必写"所有可能用到的字段"**。
-
----
-
-## 三、三个子类的借阅逻辑
-
-`Borrow(String borrower, int numDays)` 每类书的规则不同，**以课件描述为准**。设计思路上，每个子类都是这个模式：
-
-1. 判断 `numDays` 是否**符合本类的借阅年限规则**——不符合返回 `-4`；
-2. 判断这本书是不是**已经被借走**了——是则返回 `-5`；
-3. 都通过 → 记录借书人、计算到期日（`SetDueDate`）、返回 `1`。
-
-**到期日怎么算？** 本质是"今天的日期 + 借阅天数"——Java 里用 `java.util.Date` 和 `Calendar`（或 `Date` 的毫秒计算）。**别自己手算年月日**，用库类最稳（L22 附近的"日期处理"课件有讲过）。
-
-`ExtraInfo()` 就三行：
-
-```java
-// History:   return isBCE ? "Yes" : "No";      （按课件要求）
-// NonFiction: return genre;
-// Novel:      return String.valueOf(level);
-```
-
-**界面上的 `Extra Info` 列**：显示所有书时，`Extra Info` 那一列的**表头会随书类型变**（比如 History 显示 "Is BCE"）——这就是**多态在界面层的体现**：同一个方法 `ExtraInfo()`，三种书给出三种答案。
-
----
-
-## 四、`LibrarySys`：业务层怎么组织
-
-### 1. `ImportBooks(filename)`
-
-步骤和 Assignment 2 的"读文件"一模一样：
-
-1. 打开文件、逐行读（`FileReader + BufferedReader`）；
-2. 每行按 `:` 拆开（`split`），拿到 `类型`、`书名`、`页数`、`额外信息`；
-3. **按类型 `switch`** → `new History` / `new NonFiction` / `new Novel`；
-4. 调 `bookDb.AddBook(...)` 存起来，**计数 +1**；
-5. 返回"加了几本书"，失败返回 `0`。
-
-> **版主心得**：拆分字符串时，**页数要 `Integer.parseInt`、BCE 要 `Boolean.parseBoolean`、level 也要转 int**——字符串转基本类型，L01.2 讲过，这里正好实战。
-
-### 2. `AddBook(type, title, pages, extraInfo)`
-
-手动加书。返回码：`1` 成功、`0` 书类型非法、`-1` 页数非法、`-2` 额外信息非法。
-
-**思路**：先验 `type` 是不是 0/1/2，再验 `pages` 是不是正数，再验 `extraInfo` 格式对不对（比如 Novel 的 level 是不是数字），**全部通过才 `new` 对象**。注意：`LibrarySys` 调 `bookDb.AddBook(Book)`，而**书 ID 是 `BookDatabase` 自动生成的**（`GenNewBookId()`），你不用管。
-
-### 3. `DisplayAllBooks()` / `DisplayAllBooks(int bookType)`
-
-显示的表头固定：`Book ID`、`Book Type`、`Book Name`、`Total Pages`、`Extra Info`。
-
-* 显示全部：遍历所有书，每本用 `GetTitle()` 等 getter 打印；
-* 按类型显示：遍历时**只打印 `type` 等于参数的那一种**。
-
-**注意**：`Extra Info` 列的值来自 `book.GetExtraInfo()`——**不管当前书是哪种类型，调的是同一个方法名**。这就是多态。
-
-### 4. `BorrowBook(bookId, borrower, numDays)`
-
-返回码：`1` 成功、`-3` 书 ID 不存在、`-4` 借阅天数违反规则、`-5` 已被借走。
-
-**思路**：
-
-1. 用 `bookDb.GetBookAt(...)`/按 ID 找书（找不到 → `-3`）；
-2. 调这本书自己的 `Borrow(...)`——**借阅规则由书自己判断**，你只管把返回值往上抛；
-3. 把 `Borrow` 的返回码直接返回（`1`/`-4`/`-5` 语义完全一致）。
-
-**这就是多态最爽的地方**：`LibrarySys` 不需要知道"这本是 Novel 还是 History"，`borrow` 调下去，书自己知道规则。
-
-### 5. `ReturnBook(bookId)`
-
-返回码：`1` 成功、`-3` 找不到书、`-6` 这本书根本没被借过。
-
-**思路**：找到书 → `isBorrowed` 为 false → 返回 `-6`；否则 `Return()`（清空借书人、置未借出）、返回 `1`。
-
----
-
-## 五、界面层：`LibraryMain`
-
-课件已经给了 `LibraryMain` 的骨架：
-
-```java
+```text
 LibrarySys libSys = new LibrarySys();
 String bookListFilename = "BookList.txt";
+// 然后 libSys.ImportBooks(bookListFilename);
 ```
 
-**界面层只做三件事**：读输入、调 `libSys`、按返回码打印。菜单就是"显示几个选项 → 读一个数字 → switch 分发"。
+---
 
-> **避坑**：
->
-> * 日期显示用 `Date` 的格式化（`SimpleDateFormat` 或 `String.format`），**别打印一长串毫秒**；
-> * 菜单输入用 `nextInt()` 之后要吃掉换行符，再读字符串；
-> * 所有 `-3/-4/-5/-6` 都要有对应提示——**返回码不翻译，等于没做错误处理**。
+## 二、BookDatabase 的角色
+
+**`BookDatabase` 是"仓库"，它自己不关心书是什么类型**——它只认 `Book` 引用（多态的经典用法）。
+
+它提供的方法（你只需要调用，不要改）：
+
+| 方法 | 作用 |
+| :--- | :--- |
+| `GenNewBookId()` | 分配下一个书号 |
+| `AddBook(String filename)` | 从文件导入所有书（返回导入数量） |
+| `AddBook(Book newBook)` | 加一本 `Book` 对象（返回 `1` 成功 / `0` 失败） |
+| `NumBooks()` | 总共有几本书 |
+| `DeleteBook(int pos)` | 删除第 pos 本 |
+| `GetBookAt(int pos)` | 取第 pos 本（返回 `Book`） |
+
+**为什么说"它只认 Book"？** 因为 `History`、`NonFiction`、`Novel` 都是 `Book` 的子类（`History extends Book`），所以都能装进 `Book[]`。**你往 `AddBook(Book)` 里传任何子类对象都可以**——这就是**多态**。
+
+**`AddBook(String filename)` 的解析逻辑（题目已实现）**：
+
+```text
+逐行读文件 → 按 ":" 拆成 4 段
+→ 按第 1 段的类型 new 对应子类（History/NonFiction/Novel）
+→ 调 AddBook(Book) 存进去
+```
+
+**你的 `ImportBooks` 只需要**：
+
+```text
+return bookDb.AddBook(filename);
+```
+
+这就是把 ImportBooks 的活"转包"给 BookDatabase。所以 `ImportBooks` 一行就能写完——但题目要你"有效利用"，所以别嫌它短，**职责划分清楚**就是加分点。
+
+> **版主心得**：判卷老师会看你"有没有把导入逻辑复制一份"——如果你自己再写一遍解析，既重复又容易跟 `BookDatabase` 的行为不一致。**能复用就复用**。
 
 ---
 
-## 六、作业要求里容易被忽略的分
+## 三、Book 抽象类的设计
 
-1. **不能改 `BookDatabase.java`**——它提供 `AddBook`、`GetBookAt`、`NumBooks`、`DeleteBook` 等，**它就是你的"数据层"**，和 Assignment 2 的 `Database` 一个角色。
-2. **不能新增 public 方法**（除课件列出之外），但可以写 **private helper**——建议至少两个：
-   * 一个"返回码翻译器"（`private String codeMessage(int code)`）；
-   * 一个"日期计算器"（`private Date calcDueDate(...)`）。
-3. **常量至少 5 个**：书类型常量已经在 `Book` 里了，再数数界面菜单、数组上限、日期格式这些地方。
-4. **必须用继承、封装、多态**：`Book` 家族就是继承+多态，`private` 字段 + getter/setter 就是封装——**别写成"三个类各自独立"**。
-5. **4 个显示方法放在界面层**，其余全部在业务层和模型层。
-6. **日期用 `java.util.Date`**，作业明确允许。
+为什么 `Book` 必须抽象？因为：
+
+1. **没有"一般意义上的书"**——每本书一定属于某种类型，书号规则、借期规则都取决于类型；
+2. 题目要求"Borrow 和 ExtraInfo 由子类实现"——这两个方法在父类里没有通用实现。
+
+### 1. 父类里放什么（所有书共享的）
+
+```text
+字段：bookId, title, numPages, borrower, dueDate   （全部 private，封装）
+构造：Book(int bookId, String title, int numPages)   （初始化前三个）
+方法：IsBorrowed()          → 判断 borrower 是否为 null
+      GetTitle/GetNumPages/GetBookId/GetBorrower/SetBorrower
+      Return()             → 借阅人清空、到期日清空
+      GetDueDate/SetDueDate
+抽象方法：Borrow(String, int) : boolean
+          ExtraInfo() : String
+常量：HISTORY=0, NON_FICTION=1, NOVEL=2
+```
+
+### 2. 子类里放什么
+
+```text
+History:    private boolean isBCE;       构造 ...(id,title,pages,isBCE)
+            Borrow: BCE 时 ≤14 天，否则 ≤7 天
+            ExtraInfo: 返回 "true"/"false"（BCE 标记）
+NonFiction: private String genre;        构造 ...(id,title,pages,genre)
+            Borrow: 页数 <500 → ≤15 天，否则 ≤25 天
+            ExtraInfo: 返回 genre
+Novel:      private int level;           构造 ...(id,title,pages,level)
+            Borrow: 按公式算上限
+            ExtraInfo: 返回 level（数字字符串）
+```
+
+### 3. 构造方法的写法（一定要 `super`）
+
+```java
+public History(int bookId, String title, int numPages, boolean isBCE) {
+    super(bookId, title, numPages);   // 先初始化父类字段
+    this.isBCE = isBCE;
+}
+```
+
+**`super(...)` 必须放在第一行**——L14 的铁律。
+
+### 4. `Borrow` 的标准流程（每个子类都要做）
+
+```text
+Borrow(borrower, numDays):
+  1. 判断 numDays 是否超过本类上限（超出 → return false）
+  2. SetBorrower(borrower)
+  3. SetDueDate(今天 + numDays 天)
+  4. return true
+```
+
+**注意**：`Borrow` **不负责判断"这本书是不是已被借走"**——那是 `LibrarySys.BorrowBook` 的职责（返回 `-5`）。子类的 `Borrow` 只管"天数规则"和"登记借阅人"。**职责分离要清楚**。
+
+> **版主心得**：数一数 `Borrow` 里"算今天+numDays"这段，三个子类都会用到——可以放进父类的一个 **protected 辅助方法**里（比如 `protected Date CalcDueDate(int days)`），但题目要求"辅助方法 ≥2 个"，你还可以再写一个比如 `protected boolean IsWithinDays(int days, int maxDays)`。**复用能显著减少重复代码，也是"有效利用继承"的加分点。**
 
 ---
 
-## 七、测试顺序（别乱来）
+## 四、显示方法的思路
 
-1. 先测 `ImportBooks`——控制台打印读到的书数，和 `BookList.txt` 行数对一下；
-2. 再测 `DisplayAllBooks()`——看 `Extra Info` 列**三种书是不是都显示对了**；
-3. 再测"按类型显示"——只出该类型的书；
-4. 再测借书：正常借、借已被借走的书（`-5`）、天数不合规（`-4`）、不存在的 ID（`-3`）；
-5. 再测还书：正常还（`1`）、还没借过的书（`-6`）、不存在的 ID（`-3`）；
-6. 最后测 `AddBook` 的三种非法输入（`0`/`-1`/`-2`）。
+`DisplayAllBooks()` 显示全部书；`DisplayAllBooks(int bookType)` 只显示某类书。
+
+**表头设计**：题目要求"按类型显示时，Extra Info 列的标题要跟着类型变"：
+
+| 显示方式 | 表头 |
+| :--- | :--- |
+| 全部 | `ID | Title | Pages | Type | Extra Info | Borrower | Due Date` |
+| 历史 | Extra Info 列标题变成 `Is BCE` |
+| 非虚构 | 保持 `Extra Info`（或 `Genre`） |
+| 小说 | 保持 `Extra Info`（或 `Level`） |
+
+**怎么在遍历时判断类型并格式化？** 两种思路：
+
+1. **多态**（推荐）：遍历 `bookDb.GetBookAt(i)`，调 `book.ExtraInfo()` 拿额外信息，调 `book.GetTitle()` 等；
+2. **instanceof 分支**：判断类型后用不同表头。
+
+**"全部显示"那行**还要显示类型名（`History`/`NonFiction`/`Novel`）——可以用 `instanceof` 判断，也可以加一个 `GetTypeName()`（但题目没给，自己加 `public` 方法可能被扣分，**用 `instanceof` 更安全**）。
+
+**输出格式**：用 `String.format` 或 `System.out.printf` 对齐（L03 的宽度控制），比如：
+
+```text
+%-6s %-30s %-8s %-12s %-12s %-12s %s
+```
 
 ---
 
-## 最后说两句
+## 五、借书与还书的校验顺序
 
-Assignment 3 的难点不在"某一行代码"，而在**整体结构**——`Book` 家族负责"书本身"，`LibrarySys` 负责"业务"，`LibraryMain` 负责"对话"，`BookDatabase` 负责"存"。
+### 借书 `BorrowBook(bookId, borrower, numDays)`
 
-一旦你发现"这里要在 `LibrarySys` 里写 `if (book instanceof Novel)`"——**停一下**，那是信号：该用多态了。让方法去问对象"你是谁、你怎么办"，而不是主流程自己 `instanceof` 判断。**这就是 Unit 3 这门课想让你领会的东西**。
+**从上到下依次校验，遇到哪个返回哪个**：
+
+1. 按 `bookId` 找到书（遍历 0..NumBooks-1，取 `GetBookAt(i).GetBookId()` 比较）——找不到返回 `-3`；
+2. 判断这本书是否已被借走（`IsBorrowed()`）——已借返回 `-5`；
+3. 判断天数是否超过规则（调 `book.Borrow(borrower, numDays)`，返回 `false` 就是天数超限）——返回 `-4`；
+4. 全部通过 → 返回 `1`。
+
+**注意 3 和 4 的顺序**：`Borrow` 方法内部已经处理了"设置借阅人+到期日"，所以你的 `BorrowBook` 里**只判断返回值**；不要自己再设置一遍。
+
+### 还书 `ReturnBook(bookId)`
+
+1. 找到书（找不到 → `-3`）；
+2. 判断是否借过（`!IsBorrowed()` → `-6`，注意 `-6` 表示"从未借过"，不是"已经还了"）；
+3. 调 `book.Return()` 清空借阅人和到期日；
+4. 返回 `1`。
+
+**易错**：`Return()` 是父类 `Book` 的方法，借阅人、到期日的清空逻辑写在父类里，三个子类共用——**这就是继承的好处**。
+
+---
+
+## 六、LibraryMain 的结构
+
+```text
+main:
+  创建 LibrarySys
+  importbooks("BookList.txt") 并打印导入数量
+  while (true):
+    打印菜单（1 显示全部 / 2 按类型 / 3 借书 / 4 还书 / 5 添加 / 6 退出）
+    读选项
+    switch:
+      1 → DisplayAllBooks()
+      2 → 读类型(0/1/2) → DisplayAllBooks(type)
+      3 → 读书号、借阅人、天数 → BorrowBook → 按返回码打印
+      4 → 读书号 → ReturnBook → 按返回码打印
+      5 → 读类型、书名、页数、额外信息 → AddBook → 按返回码打印
+      6 → 退出循环
+      其他 → 提示无效选项，重新显示菜单
+```
+
+**返回码翻译**（前端要做的事）：
+
+| 返回码 | 打印什么 |
+| :--- | :--- |
+| `1` | 操作成功 |
+| `0` | 类型不合法（添加时） |
+| `-1` | 页数不合法（添加时） |
+| `-2` | 额外信息不合法（添加时） |
+| `-3` | 找不到这本书 |
+| `-4` | 借阅天数超出上限 |
+| `-5` | 这本书已被借出 |
+| `-6` | 这本书从未被借出（无需归还） |
+
+**把翻译逻辑抽成辅助方法** `PrintError(int code)`，别在 switch 里写一长串。
+
+> **版主心得**：`LibraryMain` 里要处理"添加图书时额外信息的格式"——历史书输入 `true/false`，非虚构输入体裁，小说输入数字。**用 switch 按类型分支**，并在输入不合法时传 `-2` 上来说明。别把解析逻辑写进 `AddBook`——那是前端的活，`AddBook` 只做"校验 + 存"。
+
+---
+
+## 七、开发顺序
+
+1. **理清 `BookDatabase`**：读它的方法签名和常量，确认它怎么存书（`Book[]`）；
+2. **写 `Book` 抽象类**：字段 + 构造 + 普通方法 + 两个抽象方法。**先编译通过**；
+3. **写三个子类**：构造（记得 `super`）+ `Borrow` 规则 + `ExtraInfo`。**注意 History 的 BCE 分支**；
+4. **写 `LibrarySys` 的导入 + 显示**：`ImportBooks`（一行转包）、`DisplayAllBooks`（先用 4 个固定方法，别急着格式化美观）；
+5. **写借还**：`BorrowBook`、`ReturnBook`——校验顺序别乱；
+6. **写 `AddBook`**：校验类型/页数/额外信息 + 交给 `bookDb.AddBook(newBook)`；
+7. **最后写 `LibraryMain`**：菜单、输入、返回码翻译；
+8. **补注释、检查常量/辅助方法数量**。
+
+**每写完一个子类，用 main 里两行测试一下**：`Book b = new History(1, "Test", 100, true); System.out.println(b.ExtraInfo());`——确认多态的"父类引用调子类方法"能跑通。
+
+---
+
+## 八、常见错误清单
+
+| 错误 | 后果 | 怎么改 |
+| :--- | :--- | :--- |
+| `Book` 忘了写 `abstract` | 不符合题目"必须抽象"要求 | 加上 `abstract class Book` |
+| 子类构造忘写 `super(...)` | 编译错误 | 第一行 `super(bookId, title, numPages)` |
+| `Borrow` 里自己判"已借走" | 重复逻辑、返回码乱 | 已借判断放 `BorrowBook`，`Borrow` 只管天数+登记 |
+| `ExtraInfo` 返回了数字而非字符串 | 编译错误 | 用 `String.valueOf(level)` |
+| 历史书 BCE 分支写反 | 借期规则全错 | BCE=true → ≤14；false → ≤7 |
+| 非虚构页数条件写成 ≤500 | 边界错 | 题目是"< 500 用 15 天"，≥500 用 25 天 |
+| 按类型显示时表头没变 | 扣分 | 表头随类型切换（尤其 Is BCE） |
+| 日期用了 `java.sql.Date` | 可能编译过但语义不对 | 用 `java.util.Date` |
+| 辅助方法只有 1 行 | 不计入"≥2 辅助方法"要求 | 每个辅助方法都要有实际逻辑 |
+
+---
+
+## 九、交卷前自我检查
+
+* [ ] `BookDatabase.java` 一字未改；
+* [ ] `Book` 是 `abstract`，`Borrow`/`ExtraInfo` 是抽象方法；
+* [ ] 三个子类都实现了抽象方法；
+* [ ] 所有字段 `private`，通过 getter/setter 访问；
+* [ ] 常量 ≥5、辅助方法 ≥2（每个 >1 行）；
+* [ ] 显示方法与业务方法分离（后端不打印）；
+* [ ] 日期用 `java.util.Date`；
+* [ ] 返回码严格按题目（尤其 `AddBook` 的 `0/-1/-2`）；
+* [ ] 注释写了（Communication 分）。
+
+---
+
+> **版主心得**：Assignment 3 的"送分点"其实不在代码量，而在**结构**：Book 抽象 + 三个子类 + BookDatabase 多态容器 + 返回码清晰的 LibrarySys。开始写之前，先把 UML（本页第〇节第 2 点）在纸上画出来，标好每个类的字段和方法——**图一画，思路就通了**。写代码的时候盯着图写，写出来就是"结构"而不是"一锅粥"。
+
+---
