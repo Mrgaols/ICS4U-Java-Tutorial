@@ -37,6 +37,21 @@
   * [**11 修饰符**](docs/L11.md)
   * [**12 引用变量**](docs/L12.md)
   * [**13 对象传参与返回**](docs/L13.md)
+* **Unit 3**
+  * [**14 类层次结构与继承**](docs/L14.md)
+  * [**15 可见性修饰符与封装**](docs/L15.md)
+  * [**16 方法的重载与重写**](docs/L16.md)
+  * [**17 多态**](docs/L17.md)
+  * [**18 抽象类**](docs/L18.md)
+* **Unit 4**
+  * [**19 传递与返回数组**](docs/L19.md)
+  * [**20 二维数组与动态数组**](docs/L20.md)
+  * [**21 对象数组**](docs/L21.md)
+  * [**22 查找与排序**](docs/L22.md)
+* **Unit 5**
+  * [**23 递归入门**](docs/L23.md)
+  * [**24 递归的排序与查找**](docs/L24.md)
+  * [**25 算法效率与 Big O**](docs/L25.md)
 * **Assignment**
   * [**Assignment 1**](docs/assignment_1.md)
   * [**Assignment 2**](docs/assignment_2.md)
